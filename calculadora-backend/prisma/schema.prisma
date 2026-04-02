@@ -1,0 +1,45 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Lead ─────────────────────────────────────────────────────────────────────
+// Captura mínima de PII: apenas email. O leadId (cuid) é o correlator de sessão.
+model Lead {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  submissions Submission[]
+
+  @@map("leads")
+}
+
+// ─── Submission ───────────────────────────────────────────────────────────────
+// Uma submissão por calculadora por lead. Inputs e results em JSONB para
+// suportar múltiplas calculadoras sem novas migrações.
+model Submission {
+  id         String   @id @default(cuid())
+  leadId     String   @map("lead_id")
+  lead       Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  // Identifica qual calculadora gerou essa submissão
+  calculator String   // ex: "custo-inventario-2026"
+
+  // Entradas brutas do questionário (JSONB)
+  inputs     Json
+
+  // Resultados calculados (JSONB)
+  results    Json
+
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([leadId])
+  @@index([calculator])
+  @@map("submissions")
+}
